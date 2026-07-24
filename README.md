@@ -110,8 +110,9 @@ agregar, quitar o cambiar productos, cliente y forma de pago. Al guardar:
 - Un producto desactivado después de la venta sigue visible mientras se corrige, para que su
   línea no desaparezca sin aviso.
 
-No se reimprime solo: la aplicación abre el ticket corregido y el cajero decide si lo manda a
-la impresora.
+La reimpresión es opcional: el formulario de corrección trae un check **Reimprimir el
+ticket**, desmarcado por defecto. Sin marcarlo, al guardar se vuelve directo a la caja; si se
+marca, se abre el ticket corregido y se manda a la impresora.
 
 ## Impresión del ticket
 
@@ -127,7 +128,7 @@ para el siguiente cliente.
 php artisan test
 ```
 
-24 pruebas de feature cubren las reglas de negocio: cálculo del total en el servidor, precio
+25 pruebas de feature cubren las reglas de negocio: cálculo del total en el servidor, precio
 histórico por línea, cliente anónimo, forma de pago obligatoria, borrado en cascada de las
 líneas, orden del catálogo, productos activos en la caja y consolidación del reporte.
 

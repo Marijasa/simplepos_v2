@@ -21,6 +21,9 @@ class StoreVentaRequest extends FormRequest
             'nombre_cliente' => ['nullable', 'string', 'max:255'],
             // RN-06: la forma de pago es obligatoria.
             'id_tipo_pago' => ['required', 'integer', 'exists:tipos_pago,id'],
+            // Solo se usa al corregir una venta: si viene marcado, se abre el ticket
+            // corregido y se manda a imprimir.
+            'reimprimir' => ['boolean'],
             'lineas' => ['required', 'array', 'min:1'],
             'lineas.*.id_producto' => ['required', 'integer', 'distinct', 'exists:productos,id'],
             // RN-10: la cantidad nunca es cero ni negativa (al llegar a 0 la línea desaparece).

@@ -208,7 +208,8 @@ class VentaTest extends TestCase
                 ['id_producto' => $this->cafe->id, 'cantidad' => 1],
                 ['id_producto' => $this->empanada->id, 'cantidad' => 2],
             ],
-        ])->assertRedirect("/ventas/{$venta->id}/ticket");
+            // Por defecto no se reimprime: la caja queda lista para el siguiente cliente.
+        ])->assertRedirect('/ventas/create');
 
         $venta->refresh();
 
@@ -218,6 +219,27 @@ class VentaTest extends TestCase
         $this->assertSame('2000.00', $venta->total);
         $this->assertCount(2, $venta->lineas);
         $this->assertSame(2, VentaProducto::count());
+    }
+
+    public function test_la_reimpresion_tras_editar_es_opcional(): void
+    {
+        $this->post('/ventas', [
+            'id_tipo_pago' => 1,
+            'lineas' => [['id_producto' => $this->cafe->id, 'cantidad' => 1]],
+        ]);
+
+        $venta = Venta::sole();
+        $cambio = [
+            'id_tipo_pago' => 1,
+            'lineas' => [['id_producto' => $this->cafe->id, 'cantidad' => 2]],
+        ];
+
+        // Sin marcar el check: vuelve a la caja sin pasar por el ticket.
+        $this->put("/ventas/{$venta->id}", $cambio)->assertRedirect('/ventas/create');
+
+        // Marcado: abre el ticket corregido y lo manda a imprimir.
+        $this->put("/ventas/{$venta->id}", [...$cambio, 'reimprimir' => true])
+            ->assertRedirect("/ventas/{$venta->id}/ticket?nueva=1");
     }
 
     public function test_al_editar_las_lineas_ya_cobradas_conservan_su_precio(): void

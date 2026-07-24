@@ -115,9 +115,15 @@ class VentaController extends Controller
             ]);
         });
 
-        // Sin autoimpresión: el cajero decide si el ticket corregido se reimprime.
-        return to_route('ventas.ticket', $venta)
-            ->with('success', "Venta #{$venta->id} actualizada: ₡".number_format((float) $venta->fresh()->total, 2).'.');
+        $aviso = "Venta #{$venta->id} actualizada: ₡".number_format((float) $venta->fresh()->total, 2).'.';
+
+        // La reimpresión es opcional: sin marcarla, la caja queda lista para el
+        // siguiente cliente en vez de interrumpir con el ticket.
+        if ($datos['reimprimir'] ?? false) {
+            return to_route('ventas.ticket', ['venta' => $venta, 'nueva' => 1])->with('success', $aviso);
+        }
+
+        return to_route('ventas.create')->with('success', $aviso);
     }
 
     /** RF-17 / CU-09: ticket imprimible (también sirve para reimprimir). */

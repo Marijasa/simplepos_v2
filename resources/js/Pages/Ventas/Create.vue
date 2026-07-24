@@ -35,6 +35,8 @@ props.venta?.lineas?.forEach((linea) => {
 const form = useForm({
     nombre_cliente: props.venta?.nombre_cliente ?? '',
     id_tipo_pago: props.venta?.id_tipo_pago ?? props.tiposPago[0]?.id ?? null,
+    // Al corregir no se reimprime salvo que el cajero lo pida.
+    reimprimir: false,
     lineas: [],
 });
 
@@ -258,6 +260,15 @@ function guardar() {
                         {{ money(vuelto) }}
                     </span>
                 </div>
+
+                <label v-if="editando" class="flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-2.5">
+                    <input
+                        v-model="form.reimprimir"
+                        type="checkbox"
+                        class="h-5 w-5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                    >
+                    <span class="text-sm font-medium text-slate-700">Reimprimir el ticket</span>
+                </label>
 
                 <div class="space-y-2 pt-1">
                     <button
