@@ -1,0 +1,46 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    /* Fuentes del sistema: la caja opera sin internet, sin CDN de tipografías. */
+    --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* ---------------------------------------------------------------
+   Impresión de ticket – papel de rollo angosto 76.2 mm x 150.6 mm
+   (RN-19 / RNF-08). Todo lo que no sea el ticket se oculta.
+   --------------------------------------------------------------- */
+@media print {
+    @page {
+        size: 76.2mm auto;
+        margin: 0;
+    }
+
+    body * {
+        visibility: hidden;
+    }
+
+    .ticket-imprimible,
+    .ticket-imprimible * {
+        visibility: visible;
+    }
+
+    .ticket-imprimible {
+        position: absolute;
+        inset: 0 auto auto 0;
+        width: 76.2mm;
+        padding: 3mm 4mm;
+        margin: 0;
+        background: #fff;
+        color: #000;
+        font-family: ui-monospace, 'Courier New', monospace;
+        font-size: 11pt;
+        line-height: 1.35;
+    }
+
+    .no-imprimir {
+        display: none !important;
+    }
+}
