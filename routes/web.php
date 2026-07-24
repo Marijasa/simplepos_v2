@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ProductoController;
+use App\Http\Controllers\TotalesController;
 use App\Http\Controllers\VentaController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,3 +16,5 @@ Route::resource('ventas', VentaController::class)
     ->only(['index', 'create', 'store', 'show', 'destroy']);
 
 Route::get('ventas/{venta}/ticket', [VentaController::class, 'ticket'])->name('ventas.ticket');
+
+Route::get('totales', [TotalesController::class, 'index'])->name('totales.index');
