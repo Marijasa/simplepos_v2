@@ -73,6 +73,7 @@ carga aparte, porque cambia en cada evento.
 | Esquema | [`database/migrations/`](database/migrations/) |
 | Datos iniciales | [`database/seeders/`](database/seeders/) |
 | Pantallas | [`resources/js/Pages/`](resources/js/Pages/) — `Productos/`, `Ventas/`, `Totales/` |
+| Componentes | [`resources/js/Components/`](resources/js/Components/) — burbuja de la última venta |
 | Layout y navegación | [`resources/js/Layouts/AppLayout.vue`](resources/js/Layouts/AppLayout.vue) |
 | CSS de impresión 76 mm | [`resources/css/app.css`](resources/css/app.css) |
 | Pruebas | [`tests/Feature/`](tests/Feature/) |
@@ -85,11 +86,32 @@ carga aparte, porque cambia en cada evento.
 | `/productos` | Catálogo con búsqueda, estado activo/inactivo y color por categoría. |
 | `/productos/create`, `/productos/{id}/edit` | Alta y edición. |
 | `/productos/{id}` | Detalle. |
-| `/ventas/create` | **Caja**: tarjetas de productos activos con +/−, total, cliente, forma de pago, paga con y vuelto. |
+| `/ventas/create` | **Caja**: tarjetas de productos activos con +/−, total, cliente, forma de pago, paga con y vuelto. Muestra una burbuja con la última venta cobrada y un acceso para corregirla. |
 | `/ventas` | Historial con totales, reimpresión de ticket y borrado. |
 | `/ventas/{id}` | Detalle de la venta. |
+| `/ventas/{id}/edit` | Corrección de una venta ya cobrada, en la misma pantalla de caja. |
 | `/ventas/{id}/ticket` | Ticket imprimible (76.2 mm). Con `?nueva=1` se imprime solo y vuelve a la caja. |
 | `/totales` | Total general, desglose por forma de pago y por producto. |
+
+## Corrección de la última venta
+
+El error típico en caja es cobrar de más o de menos y darse cuenta con el cliente todavía
+enfrente. Por eso la pantalla de venta muestra una burbuja con la última venta registrada
+(número, cliente, total, unidades y forma de pago) y un botón para editarla sin pasar por el
+historial.
+
+La edición reutiliza la misma pantalla de caja: carga las cantidades cobradas y permite
+agregar, quitar o cambiar productos, cliente y forma de pago. Al guardar:
+
+- El total se recalcula en el servidor.
+- Las líneas que ya estaban en el ticket **conservan el precio con que se cobraron**; las que
+  se agregan durante la corrección toman el precio vigente del catálogo (RN-11).
+- `fecha_venta` no se modifica: sigue siendo la hora del cobro (RN-08).
+- Un producto desactivado después de la venta sigue visible mientras se corrige, para que su
+  línea no desaparezca sin aviso.
+
+No se reimprime solo: la aplicación abre el ticket corregido y el cajero decide si lo manda a
+la impresora.
 
 ## Impresión del ticket
 
@@ -105,7 +127,7 @@ para el siguiente cliente.
 php artisan test
 ```
 
-18 pruebas de feature cubren las reglas de negocio: cálculo del total en el servidor, precio
+24 pruebas de feature cubren las reglas de negocio: cálculo del total en el servidor, precio
 histórico por línea, cliente anónimo, forma de pago obligatoria, borrado en cascada de las
 líneas, orden del catálogo, productos activos en la caja y consolidación del reporte.
 
@@ -120,10 +142,10 @@ líneas, orden del catálogo, productos activos en la caja y consolidación del 
   `"Comida Salada"`.
 - **Un producto ya vendido no se puede eliminar**; se marca inactivo para no romper el
   histórico.
-- Búsqueda de productos, confirmación antes de borrar y mensajes de estado
-  (RD-10, RD-11, RD-12 del roadmap de la v1).
+- Búsqueda de productos, confirmación antes de borrar, mensajes de estado y **edición de
+  ventas** (RD-10, RD-11, RD-12 y RD-13 del roadmap de la v1).
 
 Del roadmap de la v1 siguen **pendientes**: inventario/stock (RD-01), descuentos e impuestos
 (RD-02), devoluciones (RD-03), CRUD de tipos de producto y de pago (RD-04, RD-05), cierre de
-caja (RD-06), reportes por rango de fechas y exportación (RD-07, RD-08), edición de ventas
-(RD-13) y usuarios/roles (RD-14).
+caja (RD-06), reportes por rango de fechas y exportación (RD-07, RD-08) y usuarios/roles
+(RD-14).

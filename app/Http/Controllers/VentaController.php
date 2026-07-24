@@ -8,6 +8,7 @@ use App\Models\TipoPago;
 use App\Models\Venta;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -32,6 +33,9 @@ class VentaController extends Controller
         return Inertia::render('Ventas/Create', [
             'productos' => Producto::with('tipoProducto')->activos()->ordenCatalogo()->get(),
             'tiposPago' => TipoPago::orderBy('id')->get(),
+            'venta' => null,
+            // Burbuja de la última venta: permite corregirla sin salir de la caja.
+            'ultimaVenta' => $this->ultimaVenta(),
         ]);
     }
 
@@ -41,24 +45,14 @@ class VentaController extends Controller
         $datos = $request->validated();
 
         $venta = DB::transaction(function () use ($datos) {
-            // RN-11: el precio se toma del catálogo en el servidor, no del cliente.
-            $precios = Producto::whereIn('id', collect($datos['lineas'])->pluck('id_producto'))
-                ->pluck('precio', 'id');
-
-            $lineas = collect($datos['lineas'])->map(fn (array $linea) => [
-                'id_producto' => $linea['id_producto'],
-                'cantidad' => $linea['cantidad'],
-                'precio' => $precios[$linea['id_producto']],
-            ]);
-
-            // RN-09: el total lo calcula el servidor como suma de precio × cantidad.
-            $total = $lineas->sum(fn (array $linea) => (float) $linea['precio'] * $linea['cantidad']);
+            $lineas = $this->lineasConPrecio($datos['lineas']);
 
             $venta = Venta::create([
-                'total' => $total,
+                // RN-09: el total lo calcula el servidor como suma de precio × cantidad.
+                'total' => $this->totalDe($lineas),
                 'id_tipo_pago' => $datos['id_tipo_pago'],
                 // RN-07
-                'nombre_cliente' => trim((string) ($datos['nombre_cliente'] ?? '')) ?: 'Cliente Anónimo',
+                'nombre_cliente' => $this->nombreCliente($datos),
                 // RN-08
                 'fecha_venta' => now(),
             ]);
@@ -81,6 +75,51 @@ class VentaController extends Controller
         ]);
     }
 
+    /** RD-13: se corrige una venta ya registrada en la misma pantalla de caja. */
+    public function edit(Venta $venta): Response
+    {
+        $venta->load('lineas');
+        $vendidos = $venta->lineas->pluck('id_producto');
+
+        return Inertia::render('Ventas/Create', [
+            // Un producto desactivado después de la venta sigue visible mientras se corrige,
+            // de lo contrario su línea desaparecería sin que el cajero lo note.
+            'productos' => Producto::with('tipoProducto')
+                ->where(fn ($query) => $query->where('activo', true)->orWhereIn('id', $vendidos))
+                ->ordenCatalogo()
+                ->get(),
+            'tiposPago' => TipoPago::orderBy('id')->get(),
+            'venta' => $venta,
+            'ultimaVenta' => null,
+        ]);
+    }
+
+    public function update(StoreVentaRequest $request, Venta $venta): RedirectResponse
+    {
+        $datos = $request->validated();
+
+        DB::transaction(function () use ($datos, $venta) {
+            // RN-11: las líneas que ya existían conservan el precio del momento de la venta;
+            // las que se agregan ahora toman el precio vigente del catálogo.
+            $historicos = $venta->lineas()->pluck('precio', 'id_producto');
+            $lineas = $this->lineasConPrecio($datos['lineas'], $historicos);
+
+            $venta->lineas()->delete();
+            $venta->lineas()->createMany($lineas->all());
+
+            $venta->update([
+                'total' => $this->totalDe($lineas),
+                'id_tipo_pago' => $datos['id_tipo_pago'],
+                'nombre_cliente' => $this->nombreCliente($datos),
+                // fecha_venta no se toca: es la hora en que se cobró (RN-08).
+            ]);
+        });
+
+        // Sin autoimpresión: el cajero decide si el ticket corregido se reimprime.
+        return to_route('ventas.ticket', $venta)
+            ->with('success', "Venta #{$venta->id} actualizada: ₡".number_format((float) $venta->fresh()->total, 2).'.');
+    }
+
     /** RF-17 / CU-09: ticket imprimible (también sirve para reimprimir). */
     public function ticket(Request $request, Venta $venta): Response
     {
@@ -99,6 +138,46 @@ class VentaController extends Controller
         $venta->delete();
 
         return to_route('ventas.index')->with('success', "Venta #{$id} eliminada.");
+    }
+
+    /**
+     * Resuelve el precio de cada línea en el servidor: el navegador solo manda
+     * producto y cantidad.
+     *
+     * @param  array<int, array{id_producto: int, cantidad: int}>  $lineas
+     * @param  Collection<int, string>|null  $historicos  precios ya cobrados, por producto
+     * @return Collection<int, array{id_producto: int, cantidad: int, precio: string}>
+     */
+    private function lineasConPrecio(array $lineas, ?Collection $historicos = null): Collection
+    {
+        $catalogo = Producto::whereIn('id', collect($lineas)->pluck('id_producto'))
+            ->pluck('precio', 'id');
+
+        return collect($lineas)->map(fn (array $linea) => [
+            'id_producto' => $linea['id_producto'],
+            'cantidad' => $linea['cantidad'],
+            'precio' => $historicos[$linea['id_producto']] ?? $catalogo[$linea['id_producto']],
+        ]);
+    }
+
+    /** RN-09 */
+    private function totalDe(Collection $lineas): float
+    {
+        return $lineas->sum(fn (array $linea) => (float) $linea['precio'] * $linea['cantidad']);
+    }
+
+    /** RN-07 */
+    private function nombreCliente(array $datos): string
+    {
+        return trim((string) ($datos['nombre_cliente'] ?? '')) ?: 'Cliente Anónimo';
+    }
+
+    private function ultimaVenta(): ?Venta
+    {
+        return Venta::with('tipoPago')
+            ->withSum('lineas as unidades', 'cantidad')
+            ->orderByDesc('id')
+            ->first();
     }
 
     private function ventaConDetalle(Venta $venta): Venta

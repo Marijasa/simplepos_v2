@@ -1,12 +1,18 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import UltimaVentaBurbuja from '../../Components/UltimaVentaBurbuja.vue';
 import { money } from '../../utils/format';
 
 const props = defineProps({
     productos: { type: Array, required: true },
     tiposPago: { type: Array, required: true },
+    // RD-13: cuando llega una venta, la caja funciona como formulario de corrección.
+    venta: { type: Object, default: null },
+    ultimaVenta: { type: Object, default: null },
 });
+
+const editando = computed(() => props.venta !== null);
 
 // RD-10: filtro rápido de productos durante la venta.
 const busqueda = ref('');
@@ -22,9 +28,13 @@ const visibles = computed(() => {
 // Cantidades por id de producto. RN-10: nunca bajan de 0.
 const cantidades = reactive({});
 
+props.venta?.lineas?.forEach((linea) => {
+    cantidades[linea.id_producto] = linea.cantidad;
+});
+
 const form = useForm({
-    nombre_cliente: '',
-    id_tipo_pago: props.tiposPago[0]?.id ?? null,
+    nombre_cliente: props.venta?.nombre_cliente ?? '',
+    id_tipo_pago: props.venta?.id_tipo_pago ?? props.tiposPago[0]?.id ?? null,
     lineas: [],
 });
 
@@ -48,7 +58,7 @@ const unidades = computed(() => lineas.value.reduce((suma, linea) => suma + line
 // RN-12: "Paga con" se inicializa igual al total mientras el cajero no lo cambie.
 watch(total, (valor) => {
     if (!pagaConTocado.value) pagaCon.value = valor ? String(valor) : '';
-});
+}, { immediate: true });
 
 const vuelto = computed(() => (Number(pagaCon.value) || 0) - total.value);
 
@@ -76,28 +86,33 @@ function limpiar() {
 }
 
 function guardar() {
-    form
-        .transform((datos) => ({
-            ...datos,
-            lineas: lineas.value.map((linea) => ({
-                id_producto: linea.producto.id,
-                cantidad: linea.cantidad,
-            })),
-        }))
-        .post('/ventas', {
-            // El formulario se limpia al volver a esta pantalla desde el ticket.
-            onSuccess: () => limpiar(),
-        });
+    form.transform((datos) => ({
+        ...datos,
+        lineas: lineas.value.map((linea) => ({
+            id_producto: linea.producto.id,
+            cantidad: linea.cantidad,
+        })),
+    }));
+
+    if (editando.value) {
+        form.put(`/ventas/${props.venta.id}`);
+        return;
+    }
+
+    // El formulario se limpia al volver a esta pantalla desde el ticket.
+    form.post('/ventas', { onSuccess: () => limpiar() });
 }
 </script>
 
 <template>
-    <Head title="Nueva venta" />
+    <Head :title="editando ? `Editar venta #${venta.id}` : 'Nueva venta'" />
 
     <div class="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <section>
             <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <h1 class="text-2xl font-bold">Nueva venta</h1>
+                <h1 class="text-2xl font-bold">
+                    {{ editando ? `Editar venta #${venta.id}` : 'Nueva venta' }}
+                </h1>
                 <input
                     v-model="busqueda"
                     type="search"
@@ -105,6 +120,14 @@ function guardar() {
                     class="rounded-lg border border-slate-300 px-4 py-2 focus:border-teal-500 focus:ring-2 focus:ring-teal-200 focus:outline-none"
                 >
             </div>
+
+            <p
+                v-if="editando"
+                class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+            >
+                Está corrigiendo una venta ya cobrada. Los productos que ya estaban en el ticket
+                conservan el precio con que se cobraron.
+            </p>
 
             <p v-if="form.errors.lineas" class="mb-3 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
                 {{ form.errors.lineas }}
@@ -122,7 +145,10 @@ function guardar() {
                         class="mb-2 text-left"
                         @click="agregar(producto)"
                     >
-                        <span class="block text-sm leading-tight font-semibold">{{ producto.nombre }}</span>
+                        <span class="block text-sm leading-tight font-semibold">
+                            {{ producto.nombre }}
+                            <span v-if="!producto.activo" class="text-xs font-normal text-slate-400">(inactivo)</span>
+                        </span>
                         <span class="mt-1 block text-xs text-slate-500 tabular-nums">{{ money(producto.precio) }}</span>
                     </button>
 
@@ -239,9 +265,17 @@ function guardar() {
                         :disabled="form.processing || lineas.length === 0"
                         class="w-full rounded-lg bg-teal-600 px-4 py-3 font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
                     >
-                        Guardar e imprimir
+                        {{ editando ? 'Guardar cambios' : 'Guardar e imprimir' }}
                     </button>
+                    <Link
+                        v-if="editando"
+                        href="/ventas/create"
+                        class="block w-full rounded-lg bg-slate-100 px-4 py-2.5 text-center text-sm font-medium text-slate-700 hover:bg-slate-200"
+                    >
+                        Cancelar
+                    </Link>
                     <button
+                        v-else
                         type="button"
                         class="w-full rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-200"
                         @click="limpiar"
@@ -252,4 +286,6 @@ function guardar() {
             </form>
         </aside>
     </div>
+
+    <UltimaVentaBurbuja v-if="ultimaVenta" :venta="ultimaVenta" />
 </template>

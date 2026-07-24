@@ -160,6 +160,154 @@ class VentaTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('autoImprimir', true));
     }
 
+    public function test_la_caja_muestra_la_ultima_venta_registrada(): void
+    {
+        // Burbuja de última venta en la pantalla de nueva venta.
+        $this->get('/ventas/create')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('ultimaVenta', null)
+            ->where('venta', null)
+            ->etc());
+
+        $this->post('/ventas', [
+            'nombre_cliente' => 'Ana',
+            'id_tipo_pago' => 1,
+            'lineas' => [['id_producto' => $this->cafe->id, 'cantidad' => 2]],
+        ]);
+        $this->post('/ventas', [
+            'nombre_cliente' => 'Beto',
+            'id_tipo_pago' => 2,
+            'lineas' => [['id_producto' => $this->empanada->id, 'cantidad' => 3]],
+        ]);
+
+        $ultima = Venta::orderByDesc('id')->first();
+
+        $this->get('/ventas/create')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('ultimaVenta.id', $ultima->id)
+            ->where('ultimaVenta.nombre_cliente', 'Beto')
+            ->where('ultimaVenta.total', '2250.00')
+            ->where('ultimaVenta.unidades', 3)
+            ->where('ultimaVenta.tipo_pago.nombre', 'Sinpe')
+            ->etc());
+    }
+
+    public function test_editar_una_venta_recalcula_el_total_y_reemplaza_sus_lineas(): void
+    {
+        // RD-13
+        $this->post('/ventas', [
+            'nombre_cliente' => 'Ana',
+            'id_tipo_pago' => 1,
+            'lineas' => [['id_producto' => $this->cafe->id, 'cantidad' => 2]],
+        ]);
+
+        $venta = Venta::sole();
+
+        $this->put("/ventas/{$venta->id}", [
+            'nombre_cliente' => 'Ana María',
+            'id_tipo_pago' => 2,
+            'lineas' => [
+                ['id_producto' => $this->cafe->id, 'cantidad' => 1],
+                ['id_producto' => $this->empanada->id, 'cantidad' => 2],
+            ],
+        ])->assertRedirect("/ventas/{$venta->id}/ticket");
+
+        $venta->refresh();
+
+        $this->assertSame('Ana María', $venta->nombre_cliente);
+        $this->assertSame(2, $venta->id_tipo_pago);
+        // 500 + 750×2 = 2000
+        $this->assertSame('2000.00', $venta->total);
+        $this->assertCount(2, $venta->lineas);
+        $this->assertSame(2, VentaProducto::count());
+    }
+
+    public function test_al_editar_las_lineas_ya_cobradas_conservan_su_precio(): void
+    {
+        // RN-11: cambiar el precio del catálogo no debe reescribir lo ya cobrado.
+        $this->post('/ventas', [
+            'id_tipo_pago' => 1,
+            'lineas' => [['id_producto' => $this->cafe->id, 'cantidad' => 1]],
+        ]);
+
+        $venta = Venta::sole();
+        $this->cafe->update(['precio' => 900]);
+        $this->empanada->update(['precio' => 1000]);
+
+        $this->put("/ventas/{$venta->id}", [
+            'id_tipo_pago' => 1,
+            'lineas' => [
+                ['id_producto' => $this->cafe->id, 'cantidad' => 2],
+                ['id_producto' => $this->empanada->id, 'cantidad' => 1],
+            ],
+        ]);
+
+        $venta->refresh();
+        $lineas = $venta->lineas->keyBy('id_producto');
+
+        // El café ya estaba en el ticket: sigue a 500 aunque el catálogo diga 900.
+        $this->assertSame('500.00', $lineas[$this->cafe->id]->precio);
+        // La empanada se agrega ahora: entra al precio vigente.
+        $this->assertSame('1000.00', $lineas[$this->empanada->id]->precio);
+        $this->assertSame('2000.00', $venta->total);
+    }
+
+    public function test_editar_no_cambia_la_hora_en_que_se_cobro(): void
+    {
+        // RN-08: la fecha es la del cobro, no la de la corrección.
+        $this->post('/ventas', [
+            'id_tipo_pago' => 1,
+            'lineas' => [['id_producto' => $this->cafe->id, 'cantidad' => 1]],
+        ]);
+
+        $venta = Venta::sole();
+        $fechaOriginal = $venta->fecha_venta;
+
+        $this->travel(2)->hours();
+
+        $this->put("/ventas/{$venta->id}", [
+            'id_tipo_pago' => 1,
+            'lineas' => [['id_producto' => $this->cafe->id, 'cantidad' => 5]],
+        ]);
+
+        $this->assertTrue($fechaOriginal->equalTo($venta->refresh()->fecha_venta));
+    }
+
+    public function test_la_edicion_ofrece_los_productos_de_la_venta_aunque_esten_inactivos(): void
+    {
+        // Si no, la línea desaparecería del formulario sin aviso.
+        $this->post('/ventas', [
+            'id_tipo_pago' => 1,
+            'lineas' => [['id_producto' => $this->empanada->id, 'cantidad' => 1]],
+        ]);
+
+        $this->empanada->update(['activo' => false]);
+        $venta = Venta::sole();
+
+        $this->get("/ventas/{$venta->id}/edit")->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Ventas/Create')
+            ->has('productos', 2)
+            ->where('venta.id', $venta->id)
+            ->has('venta.lineas', 1)
+            // La burbuja no aparece mientras se corrige.
+            ->where('ultimaVenta', null)
+            ->etc());
+    }
+
+    public function test_la_edicion_aplica_las_mismas_validaciones_que_el_alta(): void
+    {
+        $this->post('/ventas', [
+            'id_tipo_pago' => 1,
+            'lineas' => [['id_producto' => $this->cafe->id, 'cantidad' => 1]],
+        ]);
+
+        $venta = Venta::sole();
+
+        $this->put("/ventas/{$venta->id}", ['lineas' => []])
+            ->assertSessionHasErrors(['id_tipo_pago', 'lineas']);
+
+        $this->assertSame('500.00', $venta->refresh()->total);
+        $this->assertSame(1, VentaProducto::count());
+    }
+
     public function test_el_reporte_consolida_totales_por_pago_y_por_producto(): void
     {
         // RF-23 / RF-24 / RF-25

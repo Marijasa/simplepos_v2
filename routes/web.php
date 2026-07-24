@@ -13,7 +13,7 @@ Route::resource('productos', ProductoController::class)
 
 Route::resource('ventas', VentaController::class)
     ->parameters(['ventas' => 'venta'])
-    ->only(['index', 'create', 'store', 'show', 'destroy']);
+    ->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
 
 Route::get('ventas/{venta}/ticket', [VentaController::class, 'ticket'])->name('ventas.ticket');
 
