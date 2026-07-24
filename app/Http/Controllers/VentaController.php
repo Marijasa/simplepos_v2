@@ -64,7 +64,7 @@ class VentaController extends Controller
 
         // CU-01 paso 10: tras guardar se abre el ticket y se manda a imprimir solo.
         return to_route('ventas.ticket', ['venta' => $venta, 'nueva' => 1])
-            ->with('success', "Venta #{$venta->id} registrada por ₡".number_format((float) $venta->total, 2).'.');
+            ->with('success', "Venta #{$venta->id} registrada por ".$this->colones($venta->total).'.');
     }
 
     /** RF-21 */
@@ -115,7 +115,7 @@ class VentaController extends Controller
             ]);
         });
 
-        $aviso = "Venta #{$venta->id} actualizada: ₡".number_format((float) $venta->fresh()->total, 2).'.';
+        $aviso = "Venta #{$venta->id} actualizada: ".$this->colones($venta->fresh()->total).'.';
 
         // La reimpresión es opcional: sin marcarla, la caja queda lista para el
         // siguiente cliente en vez de interrumpir con el ticket.
@@ -170,6 +170,12 @@ class VentaController extends Controller
     private function totalDe(Collection $lineas): float
     {
         return $lineas->sum(fn (array $linea) => (float) $linea['precio'] * $linea['cantidad']);
+    }
+
+    /** RN-20: mismo formato de colones que muestra la interfaz (es-CR). */
+    private function colones(float|string $monto): string
+    {
+        return '₡'.number_format((float) $monto, 2, ',', ' ');
     }
 
     /** RN-07 */

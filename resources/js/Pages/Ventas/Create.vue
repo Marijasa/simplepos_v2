@@ -28,10 +28,6 @@ const visibles = computed(() => {
 // Cantidades por id de producto. RN-10: nunca bajan de 0.
 const cantidades = reactive({});
 
-props.venta?.lineas?.forEach((linea) => {
-    cantidades[linea.id_producto] = linea.cantidad;
-});
-
 const form = useForm({
     nombre_cliente: props.venta?.nombre_cliente ?? '',
     id_tipo_pago: props.venta?.id_tipo_pago ?? props.tiposPago[0]?.id ?? null,
@@ -42,6 +38,35 @@ const form = useForm({
 
 const pagaCon = ref('');
 const pagaConTocado = ref(false);
+
+/** Deja la pantalla en el estado de `venta`, o en blanco si viene null. */
+function cargarDesde(venta) {
+    Object.keys(cantidades).forEach((id) => delete cantidades[id]);
+    venta?.lineas?.forEach((linea) => {
+        cantidades[linea.id_producto] = linea.cantidad;
+    });
+
+    form.defaults({
+        nombre_cliente: venta?.nombre_cliente ?? '',
+        id_tipo_pago: venta?.id_tipo_pago ?? props.tiposPago[0]?.id ?? null,
+        reimprimir: false,
+        lineas: [],
+    });
+    form.reset();
+    form.clearErrors();
+
+    pagaCon.value = '';
+    pagaConTocado.value = false;
+    busqueda.value = '';
+}
+
+cargarDesde(props.venta);
+
+// Inertia reutiliza este componente al pasar de corregir una venta a cobrar la
+// siguiente, así que las cantidades de la venta anterior sobrevivirían al cambio
+// de props. Se sigue el id: si solo cambia el contenido (por ejemplo al volver
+// con errores de validación), no se pisa lo que el cajero lleva escrito.
+watch(() => props.venta?.id ?? null, () => cargarDesde(props.venta));
 
 const lineas = computed(() =>
     props.productos
@@ -79,12 +104,7 @@ function quitar(producto) {
 
 // RF-16
 function limpiar() {
-    Object.keys(cantidades).forEach((id) => delete cantidades[id]);
-    form.reset();
-    form.clearErrors();
-    pagaCon.value = '';
-    pagaConTocado.value = false;
-    busqueda.value = '';
+    cargarDesde(props.venta);
 }
 
 function guardar() {
