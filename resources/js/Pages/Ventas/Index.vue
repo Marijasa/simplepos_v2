@@ -62,6 +62,12 @@ function eliminar(venta) {
                         >
                             Ticket
                         </Link>
+                        <Link
+                            :href="`/ventas/${venta.id}/edit?desde=historial`"
+                            class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                            Editar
+                        </Link>
                         <button
                             type="button"
                             class="rounded-lg px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"

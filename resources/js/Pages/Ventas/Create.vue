@@ -10,9 +10,13 @@ const props = defineProps({
     // RD-13: cuando llega una venta, la caja funciona como formulario de corrección.
     venta: { type: Object, default: null },
     ultimaVenta: { type: Object, default: null },
+    // 'historial' cuando se entró a corregir desde la lista de ventas.
+    desde: { type: String, default: null },
 });
 
 const editando = computed(() => props.venta !== null);
+
+const volverA = computed(() => (props.desde === 'historial' ? '/ventas' : '/ventas/create'));
 
 // RD-10: filtro rápido de productos durante la venta.
 const busqueda = ref('');
@@ -157,7 +161,9 @@ function guardar() {
     }));
 
     if (editando.value) {
-        form.put(`/ventas/${props.venta.id}`);
+        // El origen viaja en la URL para volver al historial o a la caja según corresponda.
+        const origen = props.desde === 'historial' ? '?desde=historial' : '';
+        form.put(`/ventas/${props.venta.id}${origen}`);
         return;
     }
 
@@ -385,7 +391,7 @@ function guardar() {
                     </button>
                     <Link
                         v-if="editando"
-                        href="/ventas/create"
+                        :href="volverA"
                         class="block w-full rounded-lg bg-slate-100 px-4 py-2.5 text-center text-sm font-medium text-slate-700 hover:bg-slate-200"
                     >
                         Cancelar

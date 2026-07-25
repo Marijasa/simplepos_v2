@@ -242,6 +242,28 @@ class VentaTest extends TestCase
             ->assertRedirect("/ventas/{$venta->id}/ticket?nueva=1");
     }
 
+    public function test_corregir_desde_el_historial_devuelve_al_historial(): void
+    {
+        $this->post('/ventas', [
+            'id_tipo_pago' => 1,
+            'lineas' => [['id_producto' => $this->cafe->id, 'cantidad' => 1]],
+        ]);
+
+        $venta = Venta::sole();
+
+        $this->get("/ventas/{$venta->id}/edit?desde=historial")
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('desde', 'historial')->etc());
+
+        $this->put("/ventas/{$venta->id}?desde=historial", [
+            'id_tipo_pago' => 1,
+            'lineas' => [['id_producto' => $this->cafe->id, 'cantidad' => 2]],
+        ])->assertRedirect('/ventas');
+
+        // Desde la burbuja de la caja se sigue volviendo a la caja.
+        $this->get("/ventas/{$venta->id}/edit")
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('desde', null)->etc());
+    }
+
     public function test_al_editar_las_lineas_ya_cobradas_conservan_su_precio(): void
     {
         // RN-11: cambiar el precio del catálogo no debe reescribir lo ya cobrado.

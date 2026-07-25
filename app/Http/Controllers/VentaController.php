@@ -76,7 +76,7 @@ class VentaController extends Controller
     }
 
     /** RD-13: se corrige una venta ya registrada en la misma pantalla de caja. */
-    public function edit(Venta $venta): Response
+    public function edit(Request $request, Venta $venta): Response
     {
         $venta->load('lineas');
         $vendidos = $venta->lineas->pluck('id_producto');
@@ -91,6 +91,8 @@ class VentaController extends Controller
             'tiposPago' => TipoPago::orderBy('id')->get(),
             'venta' => $venta,
             'ultimaVenta' => null,
+            // Se vuelve a donde se empezó a corregir: al historial o a la caja.
+            'desde' => $this->origen($request),
         ]);
     }
 
@@ -123,7 +125,8 @@ class VentaController extends Controller
             return to_route('ventas.ticket', ['venta' => $venta, 'nueva' => 1])->with('success', $aviso);
         }
 
-        return to_route('ventas.create')->with('success', $aviso);
+        return to_route($this->origen($request) === 'historial' ? 'ventas.index' : 'ventas.create')
+            ->with('success', $aviso);
     }
 
     /** RF-17 / CU-09: ticket imprimible (también sirve para reimprimir). */
@@ -170,6 +173,12 @@ class VentaController extends Controller
     private function totalDe(Collection $lineas): float
     {
         return $lineas->sum(fn (array $linea) => (float) $linea['precio'] * $linea['cantidad']);
+    }
+
+    /** Desde dónde se entró a corregir: 'historial' o la caja por defecto. */
+    private function origen(Request $request): ?string
+    {
+        return $request->query('desde') === 'historial' ? 'historial' : null;
     }
 
     /** RN-20: mismo formato de colones que muestra la interfaz (es-CR). */
