@@ -1,13 +1,17 @@
 <script setup>
 import { Head } from '@inertiajs/vue3';
+import ColumnaOrdenable from '../../Components/ColumnaOrdenable.vue';
 import { money } from '../../utils/format';
+import { useOrden } from '../../utils/orden';
 
-defineProps({
+const props = defineProps({
     totalGeneral: { type: Number, required: true },
     cantidadVentas: { type: Number, required: true },
     porFormaPago: { type: Array, required: true },
     porProducto: { type: Array, required: true },
 });
+
+const orden = useOrden(() => props.porProducto);
 </script>
 
 <template>
@@ -40,13 +44,19 @@ defineProps({
         <table class="w-full text-sm">
             <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                 <tr>
-                    <th class="px-4 py-3">Producto</th>
-                    <th class="px-4 py-3 text-right">Unidades</th>
-                    <th class="px-4 py-3 text-right">Monto</th>
+                    <ColumnaOrdenable campo="nombre" :orden="orden" class="px-4 py-3">
+                        Producto
+                    </ColumnaOrdenable>
+                    <ColumnaOrdenable campo="cantidad" :orden="orden" class="px-4 py-3 text-right">
+                        Unidades
+                    </ColumnaOrdenable>
+                    <ColumnaOrdenable campo="monto" :orden="orden" class="px-4 py-3 text-right">
+                        Monto
+                    </ColumnaOrdenable>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-                <tr v-for="fila in porProducto" :key="fila.id" class="hover:bg-slate-50">
+                <tr v-for="fila in orden.ordenadas" :key="fila.id" class="hover:bg-slate-50">
                     <td class="px-4 py-3 font-medium">{{ fila.nombre }}</td>
                     <td class="px-4 py-3 text-right tabular-nums">{{ fila.cantidad }}</td>
                     <td class="px-4 py-3 text-right font-semibold tabular-nums">{{ money(fila.monto) }}</td>

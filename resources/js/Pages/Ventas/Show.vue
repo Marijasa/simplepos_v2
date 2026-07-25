@@ -1,10 +1,17 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
+import ColumnaOrdenable from '../../Components/ColumnaOrdenable.vue';
 import { fecha, money } from '../../utils/format';
+import { useOrden } from '../../utils/orden';
 
-defineProps({
+const props = defineProps({
     venta: { type: Object, required: true },
 });
+
+// El subtotal no viene en la línea: se calcula para mostrarlo y para ordenar.
+const subtotal = (linea) => linea.cantidad * Number(linea.precio);
+
+const orden = useOrden(() => props.venta.lineas);
 </script>
 
 <template>
@@ -49,19 +56,27 @@ defineProps({
             <table class="w-full text-sm">
                 <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                     <tr>
-                        <th class="px-4 py-3">Producto</th>
-                        <th class="px-4 py-3 text-right">Cantidad</th>
-                        <th class="px-4 py-3 text-right">Precio</th>
-                        <th class="px-4 py-3 text-right">Subtotal</th>
+                        <ColumnaOrdenable campo="producto.nombre" :orden="orden" class="px-4 py-3">
+                            Producto
+                        </ColumnaOrdenable>
+                        <ColumnaOrdenable campo="cantidad" :orden="orden" class="px-4 py-3 text-right">
+                            Cantidad
+                        </ColumnaOrdenable>
+                        <ColumnaOrdenable campo="precio" :orden="orden" class="px-4 py-3 text-right">
+                            Precio
+                        </ColumnaOrdenable>
+                        <ColumnaOrdenable :campo="subtotal" :orden="orden" class="px-4 py-3 text-right">
+                            Subtotal
+                        </ColumnaOrdenable>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    <tr v-for="linea in venta.lineas" :key="linea.id">
+                    <tr v-for="linea in orden.ordenadas" :key="linea.id">
                         <td class="px-4 py-3 font-medium">{{ linea.producto?.nombre }}</td>
                         <td class="px-4 py-3 text-right tabular-nums">{{ linea.cantidad }}</td>
                         <td class="px-4 py-3 text-right tabular-nums">{{ money(linea.precio) }}</td>
                         <td class="px-4 py-3 text-right tabular-nums">
-                            {{ money(linea.cantidad * Number(linea.precio)) }}
+                            {{ money(subtotal(linea)) }}
                         </td>
                     </tr>
                 </tbody>

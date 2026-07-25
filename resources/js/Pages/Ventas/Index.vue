@@ -1,11 +1,15 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
+import ColumnaOrdenable from '../../Components/ColumnaOrdenable.vue';
 import { fecha, money } from '../../utils/format';
+import { useOrden } from '../../utils/orden';
 
 const props = defineProps({
     ventas: { type: Array, required: true },
 });
+
+const orden = useOrden(() => props.ventas);
 
 const totalListado = computed(() =>
     props.ventas.reduce((suma, venta) => suma + Number(venta.total), 0));
@@ -34,17 +38,29 @@ function eliminar(venta) {
         <table class="w-full text-sm">
             <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                 <tr>
-                    <th class="px-4 py-3">#</th>
-                    <th class="px-4 py-3">Fecha</th>
-                    <th class="px-4 py-3">Cliente</th>
-                    <th class="px-4 py-3">Pago</th>
-                    <th class="px-4 py-3 text-right">Unidades</th>
-                    <th class="px-4 py-3 text-right">Total</th>
+                    <ColumnaOrdenable campo="id" :orden="orden" class="px-4 py-3">
+                        #
+                    </ColumnaOrdenable>
+                    <ColumnaOrdenable campo="fecha_venta" :orden="orden" class="px-4 py-3">
+                        Fecha
+                    </ColumnaOrdenable>
+                    <ColumnaOrdenable campo="nombre_cliente" :orden="orden" class="px-4 py-3">
+                        Cliente
+                    </ColumnaOrdenable>
+                    <ColumnaOrdenable campo="tipo_pago.nombre" :orden="orden" class="px-4 py-3">
+                        Pago
+                    </ColumnaOrdenable>
+                    <ColumnaOrdenable campo="unidades" :orden="orden" class="px-4 py-3 text-right">
+                        Unidades
+                    </ColumnaOrdenable>
+                    <ColumnaOrdenable campo="total" :orden="orden" class="px-4 py-3 text-right">
+                        Total
+                    </ColumnaOrdenable>
                     <th class="px-4 py-3 text-right">Acciones</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-                <tr v-for="venta in ventas" :key="venta.id" class="hover:bg-slate-50">
+                <tr v-for="venta in orden.ordenadas" :key="venta.id" class="hover:bg-slate-50">
                     <td class="px-4 py-3 font-semibold tabular-nums">
                         <Link :href="`/ventas/${venta.id}`" class="hover:text-teal-700 hover:underline">
                             {{ venta.id }}

@@ -1,7 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
+import ColumnaOrdenable from '../../Components/ColumnaOrdenable.vue';
 import { money } from '../../utils/format';
+import { useOrden } from '../../utils/orden';
 
 const props = defineProps({
     productos: { type: Array, required: true },
@@ -17,6 +19,9 @@ const filtrados = computed(() => {
     return props.productos.filter((p) =>
         `${p.nombre} ${p.tipo_producto?.nombre ?? ''}`.toLowerCase().includes(texto));
 });
+
+// Se ordena lo ya filtrado, no el catálogo completo.
+const orden = useOrden(filtrados);
 
 // RD-11: confirmación antes de eliminar.
 function eliminar(producto) {
@@ -49,15 +54,23 @@ function eliminar(producto) {
         <table class="w-full text-sm">
             <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                 <tr>
-                    <th class="px-4 py-3">Producto</th>
-                    <th class="px-4 py-3">Categoría</th>
-                    <th class="px-4 py-3 text-right">Precio</th>
-                    <th class="px-4 py-3 text-center">Estado</th>
+                    <ColumnaOrdenable campo="nombre" :orden="orden" class="px-4 py-3">
+                        Producto
+                    </ColumnaOrdenable>
+                    <ColumnaOrdenable campo="tipo_producto.nombre" :orden="orden" class="px-4 py-3">
+                        Categoría
+                    </ColumnaOrdenable>
+                    <ColumnaOrdenable campo="precio" :orden="orden" class="px-4 py-3 text-right">
+                        Precio
+                    </ColumnaOrdenable>
+                    <ColumnaOrdenable campo="activo" :orden="orden" class="px-4 py-3 text-center">
+                        Estado
+                    </ColumnaOrdenable>
                     <th class="px-4 py-3 text-right">Acciones</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-                <tr v-for="producto in filtrados" :key="producto.id" class="hover:bg-slate-50">
+                <tr v-for="producto in orden.ordenadas" :key="producto.id" class="hover:bg-slate-50">
                     <td class="px-4 py-3 font-medium">
                         <Link :href="`/productos/${producto.id}`" class="hover:text-teal-700 hover:underline">
                             {{ producto.nombre }}
