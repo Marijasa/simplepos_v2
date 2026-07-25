@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             TipoProductoSeeder::class,
             TipoPagoSeeder::class,
+			ProductosDemoSeeder::class
         ]);
     }
 }
