@@ -1,7 +1,10 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
+import AccionTabla from '../../Components/AccionTabla.vue';
+import BuscadorTabla from '../../Components/BuscadorTabla.vue';
 import ColumnaOrdenable from '../../Components/ColumnaOrdenable.vue';
+import { useBusqueda } from '../../utils/busqueda';
 import { fecha, money } from '../../utils/format';
 import { useOrden } from '../../utils/orden';
 
@@ -9,10 +12,20 @@ const props = defineProps({
     ventas: { type: Array, required: true },
 });
 
-const orden = useOrden(() => props.ventas);
+// La fecha se busca como se ve en pantalla, no como la guarda la base.
+const buscador = useBusqueda(() => props.ventas, [
+    'id',
+    'nombre_cliente',
+    'tipo_pago.nombre',
+    (venta) => fecha(venta.fecha_venta),
+]);
 
+const orden = useOrden(() => buscador.filtradas);
+
+// El pie acompaña lo que se está viendo: con un filtro activo, sumar todo
+// el historial daría un total que no corresponde a las filas de la tabla.
 const totalListado = computed(() =>
-    props.ventas.reduce((suma, venta) => suma + Number(venta.total), 0));
+    buscador.filtradas.reduce((suma, venta) => suma + Number(venta.total), 0));
 
 // RD-11: confirmación antes de eliminar.
 function eliminar(venta) {
@@ -34,9 +47,16 @@ function eliminar(venta) {
         </Link>
     </div>
 
-    <div class="overflow-x-auto rounded-xl bg-white shadow">
+    <BuscadorTabla
+        v-model="buscador.texto"
+        placeholder="Buscar por cliente, fecha, pago o número…"
+        :resultados="buscador.filtradas.length"
+        :total="ventas.length"
+    />
+
+    <div class="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
         <table class="w-full text-sm">
-            <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+            <thead class="border-b border-slate-200 bg-slate-100 text-left text-xs uppercase tracking-wide text-slate-600">
                 <tr>
                     <ColumnaOrdenable campo="id" :orden="orden" class="px-4 py-3">
                         #
@@ -60,7 +80,11 @@ function eliminar(venta) {
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-                <tr v-for="venta in orden.ordenadas" :key="venta.id" class="hover:bg-slate-50">
+                <tr
+                    v-for="venta in orden.ordenadas"
+                    :key="venta.id"
+                    class="transition-colors even:bg-slate-50 hover:bg-teal-50"
+                >
                     <td class="px-4 py-3 font-semibold tabular-nums">
                         <Link :href="`/ventas/${venta.id}`" class="hover:text-teal-700 hover:underline">
                             {{ venta.id }}
@@ -72,36 +96,30 @@ function eliminar(venta) {
                     <td class="px-4 py-3 text-right tabular-nums">{{ venta.unidades ?? 0 }}</td>
                     <td class="px-4 py-3 text-right font-semibold tabular-nums">{{ money(venta.total) }}</td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
-                        <Link
-                            :href="`/ventas/${venta.id}/ticket`"
-                            class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                        >
-                            Ticket
-                        </Link>
-                        <Link
-                            :href="`/ventas/${venta.id}/edit?desde=historial`"
-                            class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                        >
-                            Editar
-                        </Link>
-                        <button
-                            type="button"
-                            class="rounded-lg px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
-                            @click="eliminar(venta)"
-                        >
-                            Eliminar
-                        </button>
+                        <div class="inline-flex items-center gap-2">
+                            <AccionTabla :href="`/ventas/${venta.id}/ticket`">
+                                Ticket
+                            </AccionTabla>
+                            <AccionTabla :href="`/ventas/${venta.id}/edit?desde=historial`">
+                                Editar
+                            </AccionTabla>
+                            <AccionTabla tono="peligro" @click="eliminar(venta)">
+                                Eliminar
+                            </AccionTabla>
+                        </div>
                     </td>
                 </tr>
-                <tr v-if="ventas.length === 0">
+                <tr v-if="buscador.filtradas.length === 0">
                     <td colspan="7" class="px-4 py-10 text-center text-slate-500">
-                        Todavía no hay ventas registradas.
+                        {{ ventas.length
+                            ? 'Ninguna venta coincide con la búsqueda.'
+                            : 'Todavía no hay ventas registradas.' }}
                     </td>
                 </tr>
             </tbody>
-            <tfoot v-if="ventas.length" class="bg-slate-50 font-semibold">
+            <tfoot v-if="buscador.filtradas.length" class="border-t-2 border-slate-200 bg-slate-100 font-semibold">
                 <tr>
-                    <td colspan="5" class="px-4 py-3 text-right">{{ ventas.length }} ventas</td>
+                    <td colspan="5" class="px-4 py-3 text-right">{{ buscador.filtradas.length }} ventas</td>
                     <td class="px-4 py-3 text-right tabular-nums">{{ money(totalListado) }}</td>
                     <td />
                 </tr>

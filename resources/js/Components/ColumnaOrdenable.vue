@@ -34,7 +34,7 @@ const anuncio = computed(() => {
         scope="col"
         tabindex="0"
         :aria-sort="anuncio"
-        class="group cursor-pointer select-none hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-500"
+        class="group cursor-pointer select-none whitespace-nowrap transition-colors hover:bg-slate-200 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-500"
         @click="orden.alternar(campo)"
         @keydown.enter.prevent="orden.alternar(campo)"
         @keydown.space.prevent="orden.alternar(campo)"

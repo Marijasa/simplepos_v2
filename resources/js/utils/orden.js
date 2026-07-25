@@ -41,7 +41,7 @@ export function useOrden(filas, campoInicial = null, direccionInicial = 'asc') {
 }
 
 /** Acepta 'nombre', una ruta anidada como 'tipo_producto.nombre' o una función. */
-function valorDe(fila, campo) {
+export function valorDe(fila, campo) {
     if (typeof campo === 'function') return campo(fila);
 
     return campo.split('.').reduce((valor, clave) => valor?.[clave], fila);

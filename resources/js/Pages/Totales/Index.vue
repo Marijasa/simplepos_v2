@@ -1,6 +1,8 @@
 <script setup>
 import { Head } from '@inertiajs/vue3';
+import BuscadorTabla from '../../Components/BuscadorTabla.vue';
 import ColumnaOrdenable from '../../Components/ColumnaOrdenable.vue';
+import { useBusqueda } from '../../utils/busqueda';
 import { money } from '../../utils/format';
 import { useOrden } from '../../utils/orden';
 
@@ -11,7 +13,9 @@ const props = defineProps({
     porProducto: { type: Array, required: true },
 });
 
-const orden = useOrden(() => props.porProducto);
+const buscador = useBusqueda(() => props.porProducto, ['nombre']);
+
+const orden = useOrden(() => buscador.filtradas);
 </script>
 
 <template>
@@ -40,9 +44,16 @@ const orden = useOrden(() => props.porProducto);
     </div>
 
     <!-- RF-25 -->
-    <div class="overflow-x-auto rounded-xl bg-white shadow">
+    <BuscadorTabla
+        v-model="buscador.texto"
+        placeholder="Buscar producto…"
+        :resultados="buscador.filtradas.length"
+        :total="porProducto.length"
+    />
+
+    <div class="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
         <table class="w-full text-sm">
-            <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+            <thead class="border-b border-slate-200 bg-slate-100 text-left text-xs uppercase tracking-wide text-slate-600">
                 <tr>
                     <ColumnaOrdenable campo="nombre" :orden="orden" class="px-4 py-3">
                         Producto
@@ -56,14 +67,20 @@ const orden = useOrden(() => props.porProducto);
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-                <tr v-for="fila in orden.ordenadas" :key="fila.id" class="hover:bg-slate-50">
+                <tr
+                    v-for="fila in orden.ordenadas"
+                    :key="fila.id"
+                    class="transition-colors even:bg-slate-50 hover:bg-teal-50"
+                >
                     <td class="px-4 py-3 font-medium">{{ fila.nombre }}</td>
                     <td class="px-4 py-3 text-right tabular-nums">{{ fila.cantidad }}</td>
                     <td class="px-4 py-3 text-right font-semibold tabular-nums">{{ money(fila.monto) }}</td>
                 </tr>
-                <tr v-if="porProducto.length === 0">
+                <tr v-if="buscador.filtradas.length === 0">
                     <td colspan="3" class="px-4 py-10 text-center text-slate-500">
-                        Todavía no hay ventas registradas.
+                        {{ porProducto.length
+                            ? 'Ningún producto coincide con la búsqueda.'
+                            : 'Todavía no hay ventas registradas.' }}
                     </td>
                 </tr>
             </tbody>

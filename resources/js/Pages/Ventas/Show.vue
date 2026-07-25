@@ -1,6 +1,8 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
+import BuscadorTabla from '../../Components/BuscadorTabla.vue';
 import ColumnaOrdenable from '../../Components/ColumnaOrdenable.vue';
+import { useBusqueda } from '../../utils/busqueda';
 import { fecha, money } from '../../utils/format';
 import { useOrden } from '../../utils/orden';
 
@@ -11,7 +13,9 @@ const props = defineProps({
 // El subtotal no viene en la línea: se calcula para mostrarlo y para ordenar.
 const subtotal = (linea) => linea.cantidad * Number(linea.precio);
 
-const orden = useOrden(() => props.venta.lineas);
+const buscador = useBusqueda(() => props.venta.lineas, ['producto.nombre']);
+
+const orden = useOrden(() => buscador.filtradas);
 </script>
 
 <template>
@@ -52,35 +56,53 @@ const orden = useOrden(() => props.venta.lineas);
             </dl>
         </div>
 
-        <div class="overflow-x-auto rounded-xl bg-white shadow">
-            <table class="w-full text-sm">
-                <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-                    <tr>
-                        <ColumnaOrdenable campo="producto.nombre" :orden="orden" class="px-4 py-3">
-                            Producto
-                        </ColumnaOrdenable>
-                        <ColumnaOrdenable campo="cantidad" :orden="orden" class="px-4 py-3 text-right">
-                            Cantidad
-                        </ColumnaOrdenable>
-                        <ColumnaOrdenable campo="precio" :orden="orden" class="px-4 py-3 text-right">
-                            Precio
-                        </ColumnaOrdenable>
-                        <ColumnaOrdenable :campo="subtotal" :orden="orden" class="px-4 py-3 text-right">
-                            Subtotal
-                        </ColumnaOrdenable>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    <tr v-for="linea in orden.ordenadas" :key="linea.id">
-                        <td class="px-4 py-3 font-medium">{{ linea.producto?.nombre }}</td>
-                        <td class="px-4 py-3 text-right tabular-nums">{{ linea.cantidad }}</td>
-                        <td class="px-4 py-3 text-right tabular-nums">{{ money(linea.precio) }}</td>
-                        <td class="px-4 py-3 text-right tabular-nums">
-                            {{ money(subtotal(linea)) }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+        <div>
+            <BuscadorTabla
+                v-model="buscador.texto"
+                placeholder="Buscar producto…"
+                :resultados="buscador.filtradas.length"
+                :total="venta.lineas.length"
+            />
+
+            <div class="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+                <table class="w-full text-sm">
+                    <thead class="border-b border-slate-200 bg-slate-100 text-left text-xs uppercase tracking-wide text-slate-600">
+                        <tr>
+                            <ColumnaOrdenable campo="producto.nombre" :orden="orden" class="px-4 py-3">
+                                Producto
+                            </ColumnaOrdenable>
+                            <ColumnaOrdenable campo="cantidad" :orden="orden" class="px-4 py-3 text-right">
+                                Cantidad
+                            </ColumnaOrdenable>
+                            <ColumnaOrdenable campo="precio" :orden="orden" class="px-4 py-3 text-right">
+                                Precio
+                            </ColumnaOrdenable>
+                            <ColumnaOrdenable :campo="subtotal" :orden="orden" class="px-4 py-3 text-right">
+                                Subtotal
+                            </ColumnaOrdenable>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <tr
+                            v-for="linea in orden.ordenadas"
+                            :key="linea.id"
+                            class="transition-colors even:bg-slate-50 hover:bg-teal-50"
+                        >
+                            <td class="px-4 py-3 font-medium">{{ linea.producto?.nombre }}</td>
+                            <td class="px-4 py-3 text-right tabular-nums">{{ linea.cantidad }}</td>
+                            <td class="px-4 py-3 text-right tabular-nums">{{ money(linea.precio) }}</td>
+                            <td class="px-4 py-3 text-right tabular-nums">
+                                {{ money(subtotal(linea)) }}
+                            </td>
+                        </tr>
+                        <tr v-if="buscador.filtradas.length === 0">
+                            <td colspan="4" class="px-4 py-10 text-center text-slate-500">
+                                Ningún producto coincide con la búsqueda.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </template>
