@@ -43,7 +43,8 @@ watch(
 
 <template>
     <div class="min-h-screen bg-slate-100">
-        <header class="no-imprimir bg-slate-900 text-white shadow">
+        <!-- La barra acompaña el scroll: la caja siempre queda a un clic. -->
+        <header class="no-imprimir sticky top-0 z-50 bg-slate-900 text-white shadow">
             <nav class="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3">
                 <Link href="/" class="mr-4 text-lg font-bold tracking-tight">SimplePOS</Link>
                 <Link

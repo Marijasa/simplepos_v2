@@ -297,7 +297,8 @@ function guardar() {
             </p>
         </section>
 
-        <aside class="lg:sticky lg:top-6 lg:self-start">
+        <!-- top-20 deja el detalle debajo de la barra fija, no tapado por ella. -->
+        <aside class="lg:sticky lg:top-20 lg:self-start">
             <form class="space-y-4 rounded-xl bg-white p-5 shadow" @submit.prevent="guardar">
                 <h2 class="text-lg font-bold">Detalle</h2>
 
