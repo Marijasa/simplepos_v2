@@ -17,16 +17,55 @@ const editando = computed(() => props.venta !== null);
 // RD-10: filtro rápido de productos durante la venta.
 const busqueda = ref('');
 
-const visibles = computed(() => {
-    const texto = busqueda.value.trim().toLowerCase();
-    if (!texto) return props.productos;
+// Pestaña activa; null es "Todos".
+const tipoActivo = ref(null);
 
-    return props.productos.filter((p) =>
-        `${p.nombre} ${p.tipo_producto?.nombre ?? ''}`.toLowerCase().includes(texto));
+const buscando = computed(() => busqueda.value.trim().length > 0);
+
+// Un tipo solo aparece como pestaña si tiene productos en pantalla.
+const tipos = computed(() => {
+    const encontrados = new Map();
+
+    props.productos.forEach((producto) => {
+        const tipo = producto.tipo_producto;
+        if (tipo && !encontrados.has(tipo.id)) encontrados.set(tipo.id, tipo);
+    });
+
+    return [...encontrados.values()];
+});
+
+const visibles = computed(() => {
+    // La búsqueda va sobre todo el catálogo: filtrarla por pestaña haría parecer
+    // inexistente un producto que está en otra.
+    if (buscando.value) {
+        const texto = busqueda.value.trim().toLowerCase();
+
+        return props.productos.filter((p) =>
+            `${p.nombre} ${p.tipo_producto?.nombre ?? ''}`.toLowerCase().includes(texto));
+    }
+
+    if (tipoActivo.value === null) return props.productos;
+
+    return props.productos.filter((p) => p.id_tipo_producto === tipoActivo.value);
 });
 
 // Cantidades por id de producto. RN-10: nunca bajan de 0.
 const cantidades = reactive({});
+
+// Lo que se lleva cobrado en cada pestaña, para no perder de vista lo agregado
+// en las categorías que no están a la vista.
+const unidadesPorTipo = computed(() => {
+    const conteo = {};
+
+    props.productos.forEach((producto) => {
+        const cantidad = cantidades[producto.id] ?? 0;
+        if (cantidad > 0) {
+            conteo[producto.id_tipo_producto] = (conteo[producto.id_tipo_producto] ?? 0) + cantidad;
+        }
+    });
+
+    return conteo;
+});
 
 const form = useForm({
     nombre_cliente: props.venta?.nombre_cliente ?? '',
@@ -58,6 +97,7 @@ function cargarDesde(venta) {
     pagaCon.value = '';
     pagaConTocado.value = false;
     busqueda.value = '';
+    tipoActivo.value = null;
 }
 
 cargarDesde(props.venta);
@@ -154,6 +194,51 @@ function guardar() {
             <p v-if="form.errors.lineas" class="mb-3 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
                 {{ form.errors.lineas }}
             </p>
+
+            <div v-if="tipos.length > 1" class="mb-4">
+                <div class="flex flex-wrap gap-2" role="tablist" aria-label="Categorías de producto">
+                    <button
+                        type="button"
+                        role="tab"
+                        :aria-selected="tipoActivo === null"
+                        class="rounded-lg border-2 px-4 py-2 text-sm font-semibold transition"
+                        :class="tipoActivo === null && !buscando
+                            ? 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'"
+                        @click="tipoActivo = null"
+                    >
+                        Todos
+                    </button>
+                    <button
+                        v-for="tipo in tipos"
+                        :key="tipo.id"
+                        type="button"
+                        role="tab"
+                        :aria-selected="tipoActivo === tipo.id"
+                        class="flex items-center gap-2 rounded-lg border-2 bg-white px-4 py-2 text-sm font-semibold transition"
+                        :class="tipoActivo === tipo.id && !buscando
+                            ? 'text-slate-900 shadow-sm'
+                            : 'border-slate-200 text-slate-600 hover:border-slate-300'"
+                        :style="tipoActivo === tipo.id && !buscando
+                            ? { borderColor: tipo.color ?? '#0f172a' }
+                            : {}"
+                        @click="tipoActivo = tipo.id"
+                    >
+                        <span class="h-3 w-3 rounded-full" :style="{ backgroundColor: tipo.color ?? '#cbd5e1' }" />
+                        {{ tipo.nombre }}
+                        <span
+                            v-if="unidadesPorTipo[tipo.id]"
+                            class="rounded-full bg-teal-600 px-2 py-0.5 text-xs font-bold text-white tabular-nums"
+                        >
+                            {{ unidadesPorTipo[tipo.id] }}
+                        </span>
+                    </button>
+                </div>
+
+                <p v-if="buscando" class="mt-2 text-xs text-slate-500">
+                    Mostrando coincidencias de todas las categorías.
+                </p>
+            </div>
 
             <div v-if="visibles.length" class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                 <article

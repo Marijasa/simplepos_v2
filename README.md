@@ -86,12 +86,22 @@ carga aparte, porque cambia en cada evento.
 | `/productos` | Catálogo con búsqueda, estado activo/inactivo y color por categoría. |
 | `/productos/create`, `/productos/{id}/edit` | Alta y edición. |
 | `/productos/{id}` | Detalle. |
-| `/ventas/create` | **Caja**: tarjetas de productos activos con +/−, total, cliente, forma de pago, paga con y vuelto. Muestra una burbuja con la última venta cobrada y un acceso para corregirla. |
+| `/ventas/create` | **Caja**: productos activos en pestañas por categoría, con +/−, total, cliente, forma de pago, paga con y vuelto. Muestra una burbuja con la última venta cobrada y un acceso para corregirla. |
 | `/ventas` | Historial con totales, reimpresión de ticket y borrado. |
 | `/ventas/{id}` | Detalle de la venta. |
 | `/ventas/{id}/edit` | Corrección de una venta ya cobrada, en la misma pantalla de caja. |
 | `/ventas/{id}/ticket` | Ticket imprimible (76.2 mm). Con `?nueva=1` se imprime solo y vuelve a la caja. |
 | `/totales` | Total general, desglose por forma de pago y por producto. |
+
+## Pestañas por categoría en la caja
+
+Los productos se agrupan en pestañas por tipo de producto, más una pestaña **Todos**. Cada
+pestaña lleva el color de su categoría y un contador con las unidades que ya se agregaron en
+ella, para no perder de vista lo cobrado en una categoría que no está a la vista.
+
+La búsqueda es la excepción: mientras se escribe, los resultados salen de **todas** las
+categorías, porque filtrarlos por la pestaña activa haría parecer inexistente un producto que
+está en otra. Al limpiar la búsqueda se vuelve a la pestaña seleccionada.
 
 ## Corrección de la última venta
 
