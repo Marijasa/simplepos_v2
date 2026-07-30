@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ProductoController;
+use App\Http\Controllers\TipoProductoController;
 use App\Http\Controllers\TotalesController;
 use App\Http\Controllers\VentaController;
 use Illuminate\Support\Facades\Route;
@@ -10,6 +11,12 @@ Route::redirect('/', '/productos');
 
 Route::resource('productos', ProductoController::class)
     ->parameters(['productos' => 'producto']);
+
+// Las categorías del catálogo: sin pantalla de detalle, la lista ya las muestra
+// completas (nombre, color y cuántos productos las usan).
+Route::resource('tipos-producto', TipoProductoController::class)
+    ->parameters(['tipos-producto' => 'tipoProducto'])
+    ->except(['show']);
 
 Route::resource('ventas', VentaController::class)
     ->parameters(['ventas' => 'venta'])
